@@ -8,7 +8,7 @@
   <a href="intro/zh/README.md">简体中文</a> · <a href="intro/zh-TW/README.md">繁體中文</a> · <a href="README.md">English</a> · <a href="intro/ja/README.md">日本語</a> · <a href="intro/pt/README.md">Português</a> · <a href="intro/es/README.md">Español</a>
 </p>
 
-The official focus plugin for [Hindsight](https://github.com/Tomotsugu-dev/Hindsight). Based on your Hindsight categories, it times your work automatically, reminds you to take breaks, and keeps an eye on your daily goals.
+The official focus plugin for [Backglance](https://github.com/Tomotsugu-dev/Backglance). Based on your Backglance categories, it times your work automatically, reminds you to take breaks, and keeps an eye on your daily goals.
 
 <div align="center">
   <table>
@@ -40,15 +40,15 @@ The official focus plugin for [Hindsight](https://github.com/Tomotsugu-dev/Hinds
 - **Off-task alert**: After 5 minutes off task in a row, you get a reminder and the timer pauses.
 - **Daily goals**: For example, at least 6 hours of Work and at most 2 hours of Entertainment. You get a reminder when you reach or exceed a goal.
 - **Monthly calendar**: See at a glance whether you met your goals on each workday this month.
-- **Island support**: When turned on, the timer shows on Hindsight's island while the window is minimized or closed.
+- **Island support**: When turned on, the timer shows on Backglance's island while the window is minimized or closed.
 
 ## Installation
 
-Requires Hindsight 0.10.0 or later. In Hindsight, go to **Settings → Plugins**, find **Focus**, and install it.
+Requires Backglance 0.10.0 or later. In Backglance, go to **Settings → Plugins**, find **Focus**, and install it.
 
 ## Icon licenses
 
-The category icons on the page ([ui/icons.js](ui/icons.js)) and the check mark on the History page come from [Lucide](https://lucide.dev) (lucide-react 1.14.0), the same set as in Hindsight's main window.
+The category icons on the page ([ui/icons.js](ui/icons.js)) and the check mark on the History page come from [Lucide](https://lucide.dev) (lucide-react 1.14.0), the same set as in Backglance's main window.
 
 - Lucide is under the ISC license.
 - Some of its icons (such as Code and Check) come from [Feather](https://feathericons.com), under the MIT license.

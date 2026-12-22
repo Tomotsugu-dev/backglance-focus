@@ -15,11 +15,11 @@
     <tr>
       <td align="center">
         <img src="today.png" alt="今天" width="360"><br/>
-        <sub><b>今天</b> · 本段已专注时间、专注轨迹、今天的目标</sub>
+        <sub><b>今天</b> · 在干嘛、离休息还有多久、每分钟用了什么</sub>
       </td>
       <td align="center">
         <img src="review.png" alt="回顾" width="360"><br/>
-        <sub><b>回顾</b> · 本月每天的目标达成情况热图</sub>
+        <sub><b>回顾</b> · 这个月哪天达成了目标</sub>
       </td>
     </tr>
   </table>
@@ -27,16 +27,17 @@
 
 <p align="center">
   <img src="island.png" alt="灵动岛" width="600"><br/>
-  <sub><b>灵动岛</b> · 目前正在聚焦的窗口对应的分类和专注倒计时</sub>
+  <sub><b>灵动岛</b> · 正在用的窗口是什么分类，离休息还有多久</sub>
 </p>
 <p align="center">
   <img src="island-open.png" alt="展开的灵动岛" width="600"><br/>
-  <sub><b>展开</b> · 灵动岛展开后显示今天的目标进度、专注轨迹和分心次数，也能直接暂停</sub>
+  <sub><b>展开</b> · 今天的目标、每分钟用了什么、摸鱼几次，也能直接暂停</sub>
 </p>
 
 ## 功能
 
-- **工作节奏**：切到工作分类就开始计时，满 45 分钟提醒休息 15 分钟。
+- **工作节奏**：工作日第一次切到工作分类就开始计时，满 45 分钟提醒休息 15 分钟。可以再干 5 分钟，也可以不休息。
+- **只算在工作的时间**：离开电脑、电脑睡眠、关掉 Backglance 的时间都不算。
 - **摸鱼提醒**：连续摸鱼 5 分钟就提醒，并暂停计时。
 - **每日目标**：比如工作至少 6 小时、娱乐至多 2 小时，完成或超出时提醒。
 - **月历回顾**：本月每个工作日有没有达成目标，一眼看清。
@@ -48,7 +49,7 @@
 
 ## 图标许可
 
-页面上的分类图标（[ui/icons.js](../../ui/icons.js)）和回顾页的对勾，取自 [Lucide](https://lucide.dev)（lucide-react 1.14.0），和 Backglance 主界面用的是同一套。
+页面上的分类图标（[ui/icons.js](../../ui/icons.js)）取自 [Lucide](https://lucide.dev)（lucide-react 1.14.0），和 Backglance 主界面用的是同一套。
 
 - Lucide 用 ISC 许可。
 - 其中一部分图标（比如 Code、Check）来自 [Feather](https://feathericons.com)，用 MIT 许可。

@@ -15,11 +15,11 @@ El plugin de enfoque oficial de [Backglance](https://github.com/Tomotsugu-dev/Ba
     <tr>
       <td align="center">
         <img src="today.png" alt="Hoy" width="360"><br/>
-        <sub><b>Hoy</b> · Tiempo de enfoque en este bloque, historial de actividad y objetivos de hoy</sub>
+        <sub><b>Hoy</b> · Qué estás haciendo, cuánto falta para el descanso y en qué se fue cada minuto</sub>
       </td>
       <td align="center">
         <img src="review.png" alt="Historial" width="360"><br/>
-        <sub><b>Historial</b> · Mapa de calor de los objetivos cumplidos cada día del mes</sub>
+        <sub><b>Historial</b> · Qué días del mes cumpliste tus objetivos</sub>
       </td>
     </tr>
   </table>
@@ -27,16 +27,17 @@ El plugin de enfoque oficial de [Backglance](https://github.com/Tomotsugu-dev/Ba
 
 <p align="center">
   <img src="island.png" alt="La isla" width="600"><br/>
-  <sub><b>Isla</b> · La categoría de la ventana activa y la cuenta atrás del enfoque</sub>
+  <sub><b>Isla</b> · La categoría de la ventana en uso y cuánto falta para el descanso</sub>
 </p>
 <p align="center">
   <img src="island-open.png" alt="La isla expandida" width="600"><br/>
-  <sub><b>Expandida</b> · Al expandirse, la isla muestra el progreso de los objetivos de hoy, el historial de actividad y las distracciones, y permite pausar desde ahí</sub>
+  <sub><b>Expandida</b> · El objetivo de hoy, en qué se fue cada minuto y cuántas veces te distrajiste. Puedes pausar desde ahí</sub>
 </p>
 
 ## Funciones
 
-- **Ritmo de trabajo**: el temporizador empieza al cambiar a una categoría de trabajo. A los 45 minutos, te recuerda descansar 15 minutos.
+- **Ritmo de trabajo**: en los días laborables, el temporizador empieza la primera vez que cambias a una categoría de trabajo. A los 45 minutos, te recuerda descansar 15 minutos. Puedes trabajar 5 minutos más o saltarte el descanso.
+- **Solo cuenta el tiempo de trabajo**: no se cuenta el tiempo lejos del ordenador, con el equipo suspendido o con Backglance cerrado.
 - **Aviso de distracción**: tras 5 minutos seguidos de distracción, te avisa y pausa el temporizador.
 - **Objetivos diarios**: por ejemplo, al menos 6 horas de Trabajo y como máximo 2 horas de Ocio. Te avisa al cumplir o superar un objetivo.
 - **Calendario del mes**: comprueba de un vistazo si cumpliste tus objetivos cada día laborable del mes.
@@ -48,7 +49,7 @@ Requiere Backglance 0.10.0 o posterior. En Backglance, ve a **Ajustes → Plugin
 
 ## Licencia de los iconos
 
-Los iconos de categoría de la página ([ui/icons.js](../../ui/icons.js)) y la marca de verificación de la página Historial provienen de [Lucide](https://lucide.dev) (lucide-react 1.14.0), el mismo conjunto que usa la ventana principal de Backglance.
+Los iconos de categoría de la página ([ui/icons.js](../../ui/icons.js)) provienen de [Lucide](https://lucide.dev) (lucide-react 1.14.0), el mismo conjunto que usa la ventana principal de Backglance.
 
 - Lucide usa la licencia ISC.
 - Algunos de sus iconos (como Code y Check) provienen de [Feather](https://feathericons.com), con licencia MIT.

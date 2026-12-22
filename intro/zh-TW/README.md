@@ -15,11 +15,11 @@
     <tr>
       <td align="center">
         <img src="today.png" alt="今天" width="360"><br/>
-        <sub><b>今天</b> · 本段已專注時間、專注軌跡、今天的目標</sub>
+        <sub><b>今天</b> · 在做什麼、離休息還有多久、每分鐘用了什麼</sub>
       </td>
       <td align="center">
         <img src="review.png" alt="回顧" width="360"><br/>
-        <sub><b>回顧</b> · 本月每天的目標達成情況熱圖</sub>
+        <sub><b>回顧</b> · 這個月哪天達成了目標</sub>
       </td>
     </tr>
   </table>
@@ -27,16 +27,17 @@
 
 <p align="center">
   <img src="island.png" alt="靈動島" width="600"><br/>
-  <sub><b>靈動島</b> · 目前正在使用的視窗所屬的分類，以及專注倒數計時</sub>
+  <sub><b>靈動島</b> · 正在用的視窗是什麼分類，離休息還有多久</sub>
 </p>
 <p align="center">
   <img src="island-open.png" alt="展開的靈動島" width="600"><br/>
-  <sub><b>展開</b> · 靈動島展開後顯示今天的目標進度、專注軌跡和分心次數，也能直接暫停</sub>
+  <sub><b>展開</b> · 今天的目標、每分鐘用了什麼、摸魚幾次，也能直接暫停</sub>
 </p>
 
 ## 功能
 
-- **工作節奏**：切到工作分類就開始計時，滿 45 分鐘提醒休息 15 分鐘。
+- **工作節奏**：工作日第一次切到工作分類就開始計時，滿 45 分鐘提醒休息 15 分鐘。可以再做 5 分鐘，也可以不休息。
+- **只算在工作的時間**：離開電腦、電腦睡眠、關掉 Backglance 的時間都不算。
 - **摸魚提醒**：連續摸魚 5 分鐘就提醒，並暫停計時。
 - **每日目標**：例如工作至少 6 小時、娛樂至多 2 小時，完成或超出時提醒。
 - **月曆回顧**：本月每個工作日有沒有達成目標，一目了然。
@@ -48,7 +49,7 @@
 
 ## 圖示授權
 
-頁面上的分類圖示（[ui/icons.js](../../ui/icons.js)）和回顧頁的勾號，取自 [Lucide](https://lucide.dev)（lucide-react 1.14.0），和 Backglance 主介面用的是同一套。
+頁面上的分類圖示（[ui/icons.js](../../ui/icons.js)）取自 [Lucide](https://lucide.dev)（lucide-react 1.14.0），和 Backglance 主介面用的是同一套。
 
 - Lucide 採用 ISC 授權。
 - 其中一部分圖示（例如 Code、Check）來自 [Feather](https://feathericons.com)，採用 MIT 授權。

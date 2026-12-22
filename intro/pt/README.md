@@ -15,11 +15,11 @@ O plugin de foco oficial do [Backglance](https://github.com/Tomotsugu-dev/Backgl
     <tr>
       <td align="center">
         <img src="today.png" alt="Hoje" width="360"><br/>
-        <sub><b>Hoje</b> · Tempo de foco neste bloco, linha do tempo e metas de hoje</sub>
+        <sub><b>Hoje</b> · O que você está fazendo, quanto falta para o intervalo e em que foi cada minuto</sub>
       </td>
       <td align="center">
         <img src="review.png" alt="Histórico" width="360"><br/>
-        <sub><b>Histórico</b> · Mapa de calor das metas cumpridas em cada dia do mês</sub>
+        <sub><b>Histórico</b> · Em quais dias do mês você cumpriu as metas</sub>
       </td>
     </tr>
   </table>
@@ -27,16 +27,17 @@ O plugin de foco oficial do [Backglance](https://github.com/Tomotsugu-dev/Backgl
 
 <p align="center">
   <img src="island.png" alt="A ilha" width="600"><br/>
-  <sub><b>Ilha</b> · A categoria da janela em foco e a contagem regressiva do foco</sub>
+  <sub><b>Ilha</b> · A categoria da janela em uso e quanto falta para o intervalo</sub>
 </p>
 <p align="center">
   <img src="island-open.png" alt="A ilha expandida" width="600"><br/>
-  <sub><b>Expandida</b> · Ao expandir, a ilha mostra o progresso das metas de hoje, a linha do tempo e as distrações, e dá para pausar ali mesmo</sub>
+  <sub><b>Expandida</b> · A meta de hoje, em que foi cada minuto e quantas vezes você se distraiu. Dá para pausar ali mesmo</sub>
 </p>
 
 ## Recursos
 
-- **Ritmo de trabalho**: o cronômetro começa quando você muda para uma categoria de trabalho. Após 45 minutos, ele lembra você de descansar 15 minutos.
+- **Ritmo de trabalho**: em dias úteis, o cronômetro começa quando você abre pela primeira vez uma categoria de trabalho. Após 45 minutos, ele lembra você de descansar 15 minutos. Dá para trabalhar mais 5 minutos ou pular o intervalo.
+- **Só conta o tempo de trabalho**: o tempo longe do computador, com ele suspenso ou com o Backglance fechado não é contado.
 - **Alerta fora da tarefa**: depois de 5 minutos seguidos fora da tarefa, você recebe um aviso e o cronômetro pausa.
 - **Metas diárias**: por exemplo, no mínimo 6 horas de Trabalho e no máximo 2 horas de Entretenimento. Você recebe um aviso ao cumprir ou ultrapassar uma meta.
 - **Calendário do mês**: veja de relance se você cumpriu as metas em cada dia útil do mês.
@@ -48,7 +49,7 @@ Requer o Backglance 0.10.0 ou mais recente. No Backglance, abra **Ajustes → Pl
 
 ## Licença dos ícones
 
-Os ícones de categoria da página ([ui/icons.js](../../ui/icons.js)) e a marca de verificação da página Histórico vêm do [Lucide](https://lucide.dev) (lucide-react 1.14.0), o mesmo conjunto da janela principal do Backglance.
+Os ícones de categoria da página ([ui/icons.js](../../ui/icons.js)) vêm do [Lucide](https://lucide.dev) (lucide-react 1.14.0), o mesmo conjunto da janela principal do Backglance.
 
 - O Lucide usa a licença ISC.
 - Alguns dos ícones (como Code e Check) vêm do [Feather](https://feathericons.com), sob a licença MIT.

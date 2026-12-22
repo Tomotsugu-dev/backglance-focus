@@ -100,8 +100,8 @@
       phaseSince: now,
       // Blocks finished today
       rounds: 0,
-      // 本段加了几分钟，见 onCommand 的 more
-      extraMinutes: 0,
+      // 点过「再干几分钟」以后，本段一共几分钟，见 onCommand 的 more；没点过是 null
+      extendedTo: null,
       // 今天计时中开始了几段摸鱼，见 slackOn
       distractions: 0,
       // `seen` stays false until the first focus event: the page then says it does not know yet
@@ -123,7 +123,7 @@
     // 0.1.25 及以前存的没有
     s.distractions ??= 0;
     // 0.2.5 及以前存的没有
-    s.extraMinutes ??= 0;
+    s.extendedTo ??= null;
     return s;
   }
 
@@ -142,8 +142,8 @@
     return state.blockMs + running;
   }
 
-  /** 本段一共几分钟：设置里的，加上点「再干几分钟」加的 */
-  const blockMinutes = (state, rhythm) => rhythm.workMinutes + (state.extraMinutes ?? 0);
+  /** 本段一共几分钟 */
+  const blockMinutes = (state, rhythm) => state.extendedTo ?? rhythm.workMinutes;
 
   /** What [from, to) of the block went to most, and when that was on the clock. null if the
    * block has not got there yet */
@@ -269,7 +269,7 @@
   function newBlock(s) {
     s.blockMs = 0;
     s.segments = [];
-    s.extraMinutes = 0;
+    s.extendedTo = null;
   }
 
   /** 计时中焦点换成 `kind`：从不摸鱼换到摸鱼，是新的一段摸鱼，分心多一次。从一个摸鱼的应用换到
@@ -327,7 +327,8 @@
         s.slackSince = null;
         s.phase = "resting";
         s.phaseSince = doneAt;
-        s.rounds += 1;
+        // 「再干几分钟」干的还是刚才算过的那一段
+        if (s.extendedTo === null) s.rounds += 1;
         say("rest", { work: minutes, rest: rhythm.restMinutes });
       }
     } else if (s.phase === "slacking") {
@@ -366,9 +367,8 @@
       // begin 是切到工作时自己开始的，见 FocusStore.run：提醒一声。自己点开始的不提醒
       if (name === "begin") say("workStart", { work: rhythm.workMinutes });
     } else if (name === "more" && s.phase === "resting") {
-      // 接着干刚才那一段，干完再休息。这一段还没完，先不算做完
-      s.extraMinutes += MORE_MINUTES;
-      s.rounds = Math.max(0, s.rounds - 1);
+      // 接着干刚才那一段。从已经干了的算起，休息时改过每段几分钟也还是再干这么多
+      s.extendedTo = Math.round(s.blockMs / MINUTE) + MORE_MINUTES;
       work(s, rhythm, now, false);
     } else if (name === "skip" && s.phase === "resting") {
       work(s, rhythm, now, true);
@@ -403,6 +403,12 @@
       checkTime(s, rhythm, input.at, () => {});
       onFocus(s, rhythm, input, say);
     } else if (input.type === "command") {
+      // 页面显示的已经是到了时限以后的样子，先走到那一步，按钮才对得上
+      checkTime(s, rhythm, now, say);
+      // 点了按钮就是人回来了。Backglance 过几秒才会说现在在用什么
+      if (s.focus.kind === "away") {
+        s.focus = { ...s.focus, kind: "neutral", since: now, app: null, category: null };
+      }
       onCommand(s, rhythm, input.name, now, isWorkday(settings, now), say);
     }
     checkTime(s, rhythm, now, say);
@@ -413,22 +419,35 @@
    * `now` 当作人不在，不算工作。够一次休息那么久，就等回到工作再开始下一段；不够就接着原来的计。
    * 返回新的状态，不用管时返回 null */
   function wake(state, settings, now) {
-    if (!state?.aliveAt || state.date !== localDate(now) || now - state.aliveAt <= GAP_MS) return null;
-    const s = today(state, now);
+    if (!state?.aliveAt || now - state.aliveAt <= GAP_MS) return null;
     const { rhythm } = settings;
-    const { focus, slackSince, aliveAt } = s;
+    const { focus, slackSince, aliveAt } = state;
+    // 隔了一天：昨天最后在用什么不算数，等今天的第一个窗口
+    if (state.date !== localDate(now)) {
+      return { ...newDay(now, { ...focus, kind: "away", since: aliveAt, app: null, category: null }), aliveAt: now };
+    }
+    const s = today(state, now);
     const silent = () => {};
+    const gap = now - aliveAt;
+    const short = gap < rhythm.restMinutes * MINUTE && focus.kind !== "away";
     checkTime(s, rhythm, aliveAt, silent);
+    if (short && s.phase === "resting") {
+      // 休息可能在这期间过完了：当作现在刚好过完，接下来的检查会照常提醒
+      s.phaseSince = Math.max(s.phaseSince, now - rhythm.restMinutes * MINUTE);
+      s.aliveAt = now;
+      return s;
+    }
     if (focus.kind !== "away") onFocus(s, rhythm, { at: aliveAt, kind: "away" }, silent);
     checkTime(s, rhythm, now, silent);
-    if (now - aliveAt < rhythm.restMinutes * MINUTE && focus.kind !== "away") {
+    if (short) {
       s.focus = focus;
       if (s.phase === "working") {
         if (runs(focus.kind, rhythm)) startAt(s, now);
-        // 还是原来那段摸鱼，分心不多算一次
-        if (slackSince !== null) s.slackSince = slackSince + (now - aliveAt);
-      } else if (s.phase === "waiting" && focus.kind === "work") {
-        work(s, rhythm, now, true);
+        if (slackSince !== null) {
+          // 还是原来那段摸鱼，分心不多算一次。前半段跟着往后挪，摸鱼到时才一起去掉
+          s.slackSince = slackSince + gap;
+          for (const g of s.segments) if (g.start >= slackSince) g.start += gap;
+        }
       }
     }
     s.aliveAt = now;

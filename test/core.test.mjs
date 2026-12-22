@@ -481,7 +481,8 @@ test("休息时点「再干 5 分钟」：接着刚才那一段，干完再休�
   assert.equal(d.tick(at(9, 45)).rounds, 1);
   const more = d.command(at(9, 46), "more");
   assert.equal(more.phase, "working");
-  assert.equal(more.rounds, 0);
+  // 那一段已经做完过了。没干满就走，也还是做完一段
+  assert.equal(more.rounds, 1);
   assert.equal(minutes(more, at(9, 48)), 47);
   assert.equal(C.blockMinutes(more, defaults.rhythm), 50);
   assert.equal(C.nextLimit(more, defaults.rhythm), at(9, 51));
@@ -517,8 +518,49 @@ test("休息时点「不休息了」：马上开始下一段；不在休息时�
   assert.equal(minutes(next, at(9, 55)), 5);
 });
 
-test("0.2.5 存下来的状态没有 extraMinutes：照样计时", () => {
-  const { extraMinutes, ...old } = C.newDay(at(9, 0), { kind: "work", since: at(9, 0), seen: true });
+test("休息时改了每段几分钟，再点「再干 5 分钟」：还是再干 5 分钟，不多不少", () => {
+  for (const workMinutes of [25, 40, 60]) {
+    const d = day();
+    d.focus(at(8, 55), "work");
+    d.start(at(9, 0));
+    const resting = d.tick(at(9, 45));
+    const changed = { ...defaults, rhythm: { ...defaults.rhythm, workMinutes } };
+    const more = C.step(resting, changed, { type: "command", name: "more" }, at(9, 46), "zh-CN");
+    assert.equal(more.state.phase, "working");
+    assert.deepEqual(more.notes, []);
+    assert.equal(C.nextLimit(more.state, changed.rhythm), at(9, 51));
+    const done = C.step(more.state, changed, { type: "tick" }, at(9, 51), "zh-CN");
+    assert.equal(done.state.phase, "resting");
+    assert.equal(done.state.rounds, 1);
+  }
+});
+
+test("离开很久，回来先点按钮、后收到窗口：点了就是人回来了，本段不清掉", () => {
+  const d = day();
+  d.focus(at(8, 55), "work");
+  d.start(at(9, 0));
+  d.command(at(9, 30), "pause");
+  d.focus(at(9, 31), "away");
+  assert.equal(minutes(d.tick(at(9, 55)), at(9, 55)), 30);
+  assert.equal(d.command(at(9, 55), "resume").phase, "working");
+  const back = d.focus(at(9, 55) + 4000, "work");
+  assert.equal(back.phase, "working");
+  assert.equal(minutes(back, at(10, 0)), 35);
+});
+
+test("到了时限还没检查就点按钮：按页面上看到的算", () => {
+  const d = day();
+  d.focus(at(8, 55), "work");
+  d.start(at(9, 0));
+  // 9:45 该休息了，页面上已经是休息
+  const next = d.command(at(9, 46), "skip");
+  assert.equal(next.phase, "working");
+  assert.equal(next.rounds, 1);
+  assert.equal(minutes(next, at(9, 50)), 4);
+});
+
+test("0.2.5 存下来的状态没有 extendedTo：照样计时", () => {
+  const { extendedTo, ...old } = C.newDay(at(9, 0), { kind: "work", since: at(9, 0), seen: true });
   const saved = { ...old, phase: "working", runningSince: at(9, 0), runKind: "work" };
   assert.equal(C.nextLimit(saved, defaults.rhythm), at(9, 45));
   assert.equal(C.step(saved, defaults, { type: "tick" }, at(9, 45), "zh-CN").state.phase, "resting");
@@ -576,6 +618,20 @@ test("摸鱼时关了 5 分钟：摸鱼的 5 分钟接着数，分心不多算�
   assert.equal(s.phase, "working");
   assert.equal(s.distractions, 1);
   assert.equal(C.nextLimit(s, defaults.rhythm), at(9, 20));
+  // 摸鱼到时，关掉前的 2 分钟也一起去掉
+  const { state } = C.step(s, defaults, { type: "tick" }, at(9, 20), "zh-CN");
+  assert.equal(state.phase, "slacking");
+  assert.equal(minutes(state, at(9, 20)), 10);
+});
+
+test("休息时电脑睡了一会儿，醒来休息已经过完：照常提醒，新的一段从现在算起", () => {
+  const s = C.wake(closedAt(at(9, 47)), defaults, at(10, 1));
+  const r = C.step(s, defaults, { type: "tick" }, at(10, 1), "zh-CN");
+  assert.deepEqual(r.notes.map((n) => n.body), ["休息结束了，开始下一段吧。"]);
+  assert.equal(r.state.phase, "working");
+  assert.equal(minutes(r.state, at(10, 1)), 0);
+  // 还没过完的接着休息
+  assert.equal(C.wake(closedAt(at(9, 47)), defaults, at(9, 55)).phaseSince, at(9, 45));
 });
 
 test("休息时关掉，休息完才打开：不补提醒，等回到工作", () => {
@@ -585,10 +641,15 @@ test("休息时关掉，休息完才打开：不补提醒，等回到工作", ()
   assert.deepEqual(C.step(s, defaults, { type: "tick" }, at(11, 0), "zh-CN").notes, []);
 });
 
-test("隔得不久、隔了一天、以前没记过检查时刻：都不用管", () => {
+test("隔了一天：从头开始，昨天最后在用什么不算数", () => {
+  const s = C.wake(closedAt(at(9, 10)), defaults, at(9, 10, 22));
+  assert.equal(s.phase, "idle");
+  assert.equal(s.focus.kind, "away");
+});
+
+test("隔得不久、以前没记过检查时刻：都不用管", () => {
   const s = closedAt(at(9, 10));
   assert.equal(C.wake(s, defaults, at(9, 13)), null);
-  assert.equal(C.wake(s, defaults, at(9, 10, 22)), null);
   assert.equal(C.wake({ ...s, aliveAt: undefined }, defaults, at(11, 0)), null);
   assert.equal(C.wake(null, defaults, at(11, 0)), null);
 });

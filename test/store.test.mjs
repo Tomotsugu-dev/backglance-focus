@@ -170,3 +170,31 @@ test("工作 10 分钟后退出，两小时后再开：不弹提醒，不多记�
   assert.equal((await focus(code)).phase, "working");
   assert.equal(sent.length, 1);
 });
+
+test("干活干过零点，一直没换窗口：新的一天自己接着开始", async () => {
+  const { C, store, sent, now, wait } = load();
+  await store.run({ type: "focus", at: now(), event: { app: "x", category: code } });
+  const date = C.localDate(now());
+  let s;
+  for (let i = 0; C.localDate(now()) === date; i++) {
+    wait(15 * 1000);
+    s = await store.run({ type: "tick" });
+  }
+  assert.equal(s.phase, "working");
+  assert.equal(s.phaseSince, now());
+  assert.equal(sent.at(-1).body, C.message("workStart", { work: 45 }, "zh-CN"));
+});
+
+test("工作时关掉，第二天早上打开：不会自己开始，切到工作才开始", async () => {
+  const { C, store, sent, now, wait } = load();
+  const focus = (category) => store.run({ type: "focus", at: now(), event: { app: "x", category } });
+  await focus(code);
+  wait(23 * 60 * C.MINUTE);
+  sent.length = 0;
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await store.run({ type: "tick" })).phase, "idle");
+    wait(15 * 1000);
+  }
+  assert.deepEqual(sent, []);
+  assert.equal((await focus(code)).phase, "working");
+});

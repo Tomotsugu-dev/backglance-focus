@@ -7,6 +7,9 @@
   function init() {
     ready ??= call("db.execute", {
       sql: "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, version INTEGER NOT NULL)",
+    }).catch((e) => {
+      ready = null; // Try again next time
+      throw e;
     });
     return ready;
   }
@@ -180,7 +183,7 @@
   }
 
   /** 后台和页面都从这里走一次规则。比 apply 多两件事：先看是不是隔了很久没检查；工作日还没开始时，
-   * 切到工作就自己开始 */
+   * 人在工作就自己开始。每次检查都看，因为换窗口才有 focus：零点以后接着干活的人不会再有一次 */
   async function run(input) {
     const s = await settings();
     const now = Date.now();
@@ -189,7 +192,7 @@
       await update("state", (prev) => ({ value: FocusCore.wake(prev, s, now) ?? prev }));
     }
     const value = await apply(input);
-    const begins = input.type === "focus" && value.phase === "idle" && value.focus.kind === "work"
+    const begins = input.type !== "command" && value.phase === "idle" && value.focus.kind === "work"
       && FocusCore.isWorkday(s, now);
     return begins ? apply({ type: "command", name: "begin" }) : value;
   }

@@ -1,6 +1,6 @@
-// The Review tab: this month's calendar of the daily goals. A met day is green with a tick, a
-// missed day is violet, deeper the closer it came. The goals of the settings count for every
-// day, as Hindsight keeps no older goals.
+// The History tab: this month's calendar of the daily goals, a square a day as in the timer's
+// grid. A met day is solid violet, a missed day has one of three paler shades. The goals of the
+// settings count for every day, as Hindsight keeps no older goals.
 (() => {
   const C = FocusCore;
   const I = FocusI18n;
@@ -11,9 +11,8 @@
   let lang = I.locale();
   let T = I.text(lang);
   let settings = null;
-  // From main.js: the name of a goal's target, and its icon tile or dot
-  let nameOf = (target) => target.id;
-  let markOf = () => null;
+  // From main.js, see init()
+  let main = null;
 
   // The statistics of each day, by date. A past day does not change, so only today is read again
   const days = new Map();
@@ -34,18 +33,6 @@
       if (child != null) node.append(child);
     }
     return node;
-  }
-
-  function tick() {
-    const NS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("class", "icon tick");
-    const path = document.createElementNS(NS, "path");
-    path.setAttribute("d", "M20 6 9 17l-5-5");
-    svg.append(path);
-    return svg;
   }
 
   /** Noon of each day of this month, so that a change of summer time never moves a day */
@@ -69,9 +56,11 @@
   }
 
   const percent = (rate) => Math.round(rate * 100);
-  // How much violet a missed day gets. From DEEP up, its text is light, as on the accent itself
-  const shade = (rate) => `--shade: ${12 + Math.round(rate * 88)}%`;
-  const DEEP = 0.83;
+  /** How close a day came: the goal that is furthest off counts. An average would give half a day
+   * to someone who did nothing and so kept under the limits */
+  const closeness = (day) => Math.min(...day.result.goals.map((goal) => goal.rate));
+  /** The shade of a missed day: 1, 2 or 3 */
+  const shade = (rate) => (rate < 0.5 ? 1 : rate < 0.8 ? 2 : 3);
   const dateLabel = (ms) => new Intl.DateTimeFormat(lang, { month: "long", day: "numeric", weekday: "short" }).format(ms);
 
   function cell(day, today) {
@@ -85,13 +74,13 @@
         number,
       );
     }
-    const { rate, met } = day.result;
+    const { met } = day.result;
+    const rate = closeness(day);
     return el(
       "button",
       {
         type: "button",
-        class: `date ${day.state}${!met && rate >= DEEP ? " deep" : ""}${isToday}`,
-        style: met ? null : shade(rate),
+        class: `date ${met ? "met" : `shade-${shade(rate)}`}${isToday}`,
         "aria-pressed": String(day.date === selected),
         "aria-label": `${dateLabel(day.ms)}, ${met ? R.met : I.format(R.rate, { rate: percent(rate) })}`,
         "data-date": day.date,
@@ -100,8 +89,7 @@
           render();
         },
       },
-      el("span", {}, number),
-      met ? tick() : el("span", { class: "date-rate" }, `${percent(rate)}%`),
+      number,
     );
   }
 
@@ -109,42 +97,10 @@
     const R = T.review;
     return [
       el("span", {}, R.missed),
-      ...[0, 0.33, 0.66, 0.99].map((rate) => el("span", { class: "swatch", style: shade(rate) })),
-      el("span", { class: "swatch met" }, tick()),
+      ...[1, 2, 3].map((n) => el("span", { class: `swatch shade-${n}` })),
+      el("span", { class: "swatch met" }),
       el("span", {}, R.met),
     ];
-  }
-
-  /** One goal of the selected day: what it asked, what the day had, and how far it was */
-  function goalRow({ goal, seconds, met }) {
-    const R = T.review;
-    const limit = goal.minutes * 60;
-    const gap = C.formatMinutes(Math.max(1, Math.ceil(Math.abs(limit - seconds) / 60)), lang);
-    const status = met
-      ? el("span", { class: "status done" }, R.met)
-      : goal.rule === "atLeast"
-        ? el("span", { class: "status kind-neutral" }, I.format(R.short, { time: gap }))
-        : el("span", { class: "status over" }, I.format(R.over, { time: gap }));
-    const rule = I.format(goal.rule === "atLeast" ? T.goals.atLeast : T.goals.atMost, {
-      time: C.formatMinutes(goal.minutes, lang),
-    });
-    return el(
-      "div",
-      { class: "row goal-line" },
-      markOf(goal.target),
-      el(
-        "div",
-        { class: "text" },
-        el("span", { class: "label goal-name" }, nameOf(goal.target)),
-        el("span", { class: "description" }, rule),
-      ),
-      el(
-        "div",
-        { class: "goal-side" },
-        status,
-        el("span", { class: "goal-value" }, C.formatMinutes(Math.floor(seconds / 60), lang)),
-      ),
-    );
   }
 
   function renderDetail(day) {
@@ -152,15 +108,26 @@
     box.hidden = !day;
     if (!day) return;
     const R = T.review;
-    const { rate, met } = day.result;
+    const isToday = day.date === C.localDate(Date.now());
+    const state = main.today();
+    // Only today's blocks are known: they are not kept after the day
+    const blocks = isToday && state?.date === day.date
+      ? el(
+          "p",
+          { class: "day-blocks" },
+          el("span", {}, I.format(R.rounds, { n: state.rounds })),
+          el("span", {}, I.format(R.slacks, { n: state.distractions ?? 0 })),
+        )
+      : null;
     box.replaceChildren(
       el(
         "div",
-        { class: "row detail-head" },
-        el("span", { class: "label" }, dateLabel(day.ms)),
-        el("span", { class: met ? "status done" : "status kind-neutral" }, met ? R.met : I.format(R.rate, { rate: percent(rate) })),
+        { class: "day-head" },
+        el("h2", {}, dateLabel(day.ms)),
+        el("span", {}, day.result.met ? R.met : isToday ? "" : R.missed),
       ),
-      ...day.result.goals.map(goalRow),
+      ...day.result.goals.map(({ goal, seconds }) => main.goalLine(goal, seconds, main.nameOf(goal.target))),
+      ...(blocks ? [blocks] : []),
     );
   }
 
@@ -169,7 +136,7 @@
     const box = $("review-message");
     const text = failed
       ? I.format(R.loadError, { message: failed.message ?? String(failed) })
-      : settings.goals.length === 0 ? T.goals.empty
+      : settings.goals.length === 0 ? T.settings.noGoals
         : !loaded ? R.loading : null;
     box.hidden = !text;
     box.textContent = text ?? "";
@@ -185,11 +152,12 @@
     const list = monthDays(now).map((ms) => dayOf(ms, today));
     const scored = list.filter((day) => day.result);
 
-    $("month-title").textContent = new Intl.DateTimeFormat(lang, { year: "numeric", month: "long" }).format(now);
-    $("month-summary").textContent = scored.length === 0 ? "" : [
-      I.format(R.summary, { done: scored.filter((day) => day.result.met).length, total: scored.length }),
-      I.format(R.average, { rate: percent(scored.reduce((sum, day) => sum + day.result.rate, 0) / scored.length) }),
-    ].join(" · ");
+    const month = new Intl.DateTimeFormat(lang, { year: "numeric", month: "long" }).format(now);
+    // Today counts once its goals are met: until then it is not over
+    const counted = scored.filter((day) => day.result.met || day.date !== today);
+    const summary = I.format(R.summary, { done: counted.filter((day) => day.result.met).length, total: counted.length });
+    $("month-title").textContent = counted.length ? summary : month;
+    $("month-sub").textContent = counted.length ? month : "";
     $("month-weekdays").replaceChildren(...WEEK_ORDER.map((d) => el("span", {}, T.weekdays[d])));
 
     // Today, or the last day with a result, until a day is chosen
@@ -245,16 +213,17 @@
     render();
   }
 
-  /** The settings, after each change. `helpers`: nameOf(target), and markOf(target) for its
-   * icon tile or dot */
-  function setGoals(value, helpers) {
+  /** The settings, after each change */
+  function setGoals(value) {
     settings = value;
-    ({ nameOf, markOf } = helpers);
     render();
     if (isOpen()) refresh();
   }
 
-  function init() {
+  /** `helpers`, from main.js: nameOf(target), goalLine(goal, seconds, name) for a goal's line,
+   * and today() for the timer's state */
+  function init(helpers) {
+    main = helpers;
     $("review-retry").addEventListener("click", refresh);
     setLanguage(lang);
     setInterval(() => {

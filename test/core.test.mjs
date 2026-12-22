@@ -294,7 +294,7 @@ test("目标：至少的达到时提醒一次；至多的剩 15 分钟一次、�
   };
 
   assert.deepEqual(check(300, 100), []);
-  assert.deepEqual(check(300, 105), ["今天「娱乐」再过 15 分钟就到 2 小时的上限了。"]);
+  assert.deepEqual(check(300, 105), ["今天「娱乐」还能用 15 分钟，上限是 2 小时。"]);
   assert.deepEqual(check(300, 110), []);
   assert.deepEqual(check(360, 110), ["今天「工作」满 6 小时了，目标完成。"]);
   assert.deepEqual(check(400, 120), ["今天「娱乐」超过 2 小时了。"]);

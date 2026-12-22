@@ -13,7 +13,7 @@
   const MAX_CELLS = 60;
   // 和页面的轨迹一样，一行 15 格
   const ROW = 15;
-  // 展开的岛上的按钮，和页面上的一样：id 就是命令名，见 core.js 的 onCommand。等下一段、休息时没有
+  // 展开的岛上的按钮，和页面上的一样：id 就是命令名，见 core.js 的 onCommand。等下一段时没有
   const BUTTONS = {
     idle: { type: "button", id: "start", icon: "Play" },
     working: { type: "button", id: "pause", icon: "Pause" },
@@ -97,7 +97,7 @@
     };
   }
 
-  /** 「分心 3 次」，次数用摸鱼的颜色加粗 */
+  /** 「摸鱼 3 次」，次数用摸鱼的颜色加粗 */
   function distractions(s, T) {
     const [before, after] = T.islandDistractions.split("{n}");
     const n = { text: String(s.distractions), color: COLORS.slack, bold: true };
@@ -128,7 +128,9 @@
     const icon = { type: "icon", name };
     // 还没开始、等下一段时是灰的一整段
     const time = timer(s, rhythm);
-    const button = BUTTONS[s.phase];
+    const button = s.phase === "resting"
+      ? { type: "button", id: "more", icon: "Play", text: I.format(T.islandMore, { n: C.MORE_MINUTES }) }
+      : BUTTONS[s.phase];
 
     // 还没开始时没有轨迹，分心也还是 0，和页面一样不放
     const left = idle ? [] : [cells(s, rhythm, now)];

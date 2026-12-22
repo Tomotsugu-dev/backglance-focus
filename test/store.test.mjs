@@ -126,7 +126,7 @@ test("通知带着 sound 交给 Hindsight：计时提示音关着不响，打开
     await store.apply({ type: "command", name: "start" });
     wait(45 * C.MINUTE);
     await store.apply({ type: "tick" });
-    assert.deepEqual(sent, [{ body: "已经专注 45 分钟了，休息 15 分钟吧。", sound: timerSound }]);
+    assert.deepEqual(sent, [{ body: "已经工作 45 分钟了，休息 15 分钟吧。", sound: timerSound }]);
   }
 });
 

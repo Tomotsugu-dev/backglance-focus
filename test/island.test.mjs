@@ -54,7 +54,7 @@ test("还没开始：左边是时钟，右边是灰色的一整段，展开有�
   assert.equal(c.closed.right.end, new Date(at(9, 45)).toISOString());
   assert.equal(c.closed.right.pausedAt, c.closed.right.start);
   assert.deepEqual(c.open.right, [c.closed.right, { type: "button", id: "start", icon: "Play" }]);
-  assert.deepEqual(c.open.topRight.text, [{ text: "未开始", bold: true }]);
+  assert.deepEqual(c.open.topRight.text, [{ text: "没开始", bold: true }]);
   assert.deepEqual(c.open.left, []);
   assert.equal(c.open.bottomRight, undefined);
   // 等多久都一样，不用重交
@@ -74,7 +74,7 @@ test("等下一段：也是时钟和灰色的一整段，展开有轨迹和分�
   assert.equal(c.closed.right.start, new Date(at(10, 0)).toISOString());
   assert.equal(c.closed.right.pausedAt, new Date(at(10, 0)).toISOString());
   assert.deepEqual(c.open.right, [c.closed.right]);
-  assert.deepEqual(c.open.topRight.text, [{ text: "等下一段", bold: true }]);
+  assert.deepEqual(c.open.topRight.text, [{ text: "休息完了", bold: true }]);
   assert.deepEqual(c.open.left.map((x) => x.type), ["cells"]);
   assert.ok(c.open.left[0].colors.every((color) => color === null));
   assert.equal(c.open.bottomRight.text[1].text, "0");
@@ -102,7 +102,7 @@ test("计时时：左边是小类的白色图标，右边绿色倒数本段，�
   // 右上角只有阶段名，不带应用名
   assert.deepEqual(c.open.topRight.text, [{ text: "工作中", bold: true }]);
   assert.deepEqual(c.open.bottomRight.text, [
-    { text: "分心 " },
+    { text: "摸鱼 " },
     { text: "0", color: "#ee939c", bold: true },
     { text: " 次" },
   ]);
@@ -170,7 +170,7 @@ test("计时停着：停在最后一次计时停下的那一刻，灰色", () =>
   assert.deepEqual(later.closed, island(s, at(9, 40), settings).closed);
 });
 
-test("暂停时是继续按钮，休息时没有按钮、倒数休息", () => {
+test("暂停时是继续按钮，休息时是再干 5 分钟、倒数休息", () => {
   const d = day();
   d.focus(at(9, 0), "work", { app: "Code", category: code });
   d.start(at(9, 0));
@@ -188,7 +188,7 @@ test("暂停时是继续按钮，休息时没有按钮、倒数休息", () => {
   assert.equal(c.closed.right.color, "#34d399");
   assert.equal(c.closed.right.start, new Date(at(9, 45)).toISOString());
   assert.equal(c.closed.right.end, new Date(at(10, 0)).toISOString());
-  assert.equal(c.open.right.length, 1);
+  assert.deepEqual(c.open.right[1], { type: "button", id: "more", icon: "Play", text: "再干 5 分钟" });
   assert.deepEqual(c.open.topRight.text, [{ text: "休息中", bold: true }]);
 });
 

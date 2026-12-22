@@ -129,3 +129,44 @@ test("通知带着 sound 交给 Hindsight：计时提示音关着不响，打开
     assert.deepEqual(sent, [{ body: "已经专注 45 分钟了，休息 15 分钟吧。", sound: timerSound }]);
   }
 });
+
+test("工作日切到工作就自己开始计时，提醒一声；点过暂停、休息日都不会自己开始", async () => {
+  const { C, store, sent, now, wait } = load();
+  const focus = (category) => store.run({ type: "focus", at: now(), event: { app: "x", category } });
+  assert.equal((await focus(null)).phase, "idle");
+  assert.equal((await store.run({ type: "tick" })).phase, "idle");
+  const started = await focus(code);
+  assert.equal(started.phase, "working");
+  assert.equal(started.phaseSince, now());
+  assert.deepEqual(sent.map((n) => n.body), [C.message("workStart", { work: 45 }, "zh-CN")]);
+
+  await store.run({ type: "command", name: "pause" });
+  await focus(null);
+  assert.equal((await focus(code)).phase, "paused");
+
+  // 10-24 是周六
+  wait(3 * 24 * 60 * C.MINUTE);
+  assert.equal((await focus(code)).phase, "idle");
+  assert.equal(sent.length, 1);
+});
+
+test("工作 10 分钟后退出，两小时后再开：不弹提醒，不多记，回到工作才开始下一段", async () => {
+  const { C, store, sent, now, wait } = load();
+  const focus = (category) => store.run({ type: "focus", at: now(), event: { app: "x", category } });
+  await focus(code);
+  for (let i = 0; i < 40; i++) {
+    wait(15 * 1000);
+    await store.run({ type: "tick" });
+  }
+  sent.length = 0;
+  wait(2 * 60 * C.MINUTE);
+  for (let i = 0; i < 5; i++) {
+    const s = await store.run({ type: "tick" });
+    assert.equal(s.phase, "waiting");
+    assert.equal(s.rounds, 0);
+    wait(15 * 1000);
+  }
+  assert.deepEqual(sent, []);
+  assert.equal((await focus(code)).phase, "working");
+  assert.equal(sent.length, 1);
+});

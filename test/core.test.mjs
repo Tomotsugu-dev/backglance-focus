@@ -29,6 +29,7 @@ function day(settings = defaults) {
     start: (t) => feed(t, { type: "command", name: "start" }),
     pause: (t) => feed(t, { type: "command", name: "pause" }),
     resume: (t) => feed(t, { type: "command", name: "resume" }),
+    command: (t, name) => feed(t, { type: "command", name }),
     tick: (t) => feed(t, { type: "tick" }),
     focus: (t, kind, arrives = t) => feed(arrives, { type: "focus", at: t, kind }),
   };
@@ -471,4 +472,123 @@ test("改返回的设置不会改到默认值", () => {
   s.rhythm.work.push({ type: "category", id: "x" });
   assert.deepEqual(C.withDefaults(null).workdays, [1, 2, 3, 4, 5]);
   assert.equal(C.withDefaults(null).rhythm.work.length, 1);
+});
+
+test("休息时点「再干 5 分钟」：接着刚才那一段，干完再休息，这一段只算一次", () => {
+  const d = day();
+  d.focus(at(8, 55), "work");
+  d.start(at(9, 0));
+  assert.equal(d.tick(at(9, 45)).rounds, 1);
+  const more = d.command(at(9, 46), "more");
+  assert.equal(more.phase, "working");
+  assert.equal(more.rounds, 0);
+  assert.equal(minutes(more, at(9, 48)), 47);
+  assert.equal(C.blockMinutes(more, defaults.rhythm), 50);
+  assert.equal(C.nextLimit(more, defaults.rhythm), at(9, 51));
+
+  const resting = d.tick(at(9, 51));
+  assert.equal(resting.phase, "resting");
+  assert.equal(resting.rounds, 1);
+  assert.equal(resting.phaseSince, at(9, 51));
+  // 再加一次
+  assert.equal(C.blockMinutes(d.command(at(9, 52), "more"), defaults.rhythm), 55);
+  d.tick(at(9, 57));
+  // 下一段又是 45 分钟
+  const next = d.tick(at(10, 12));
+  assert.equal(next.phase, "working");
+  assert.equal(C.blockMinutes(next, defaults.rhythm), 45);
+  assert.deepEqual(d.notes, [
+    say("rest", { work: 45, rest: 15 }),
+    say("rest", { work: 50, rest: 15 }),
+    say("rest", { work: 55, rest: 15 }),
+    say("restOver"),
+  ]);
+});
+
+test("休息时点「不休息了」：马上开始下一段；不在休息时这两个按钮没反应", () => {
+  const d = day();
+  d.focus(at(8, 55), "work");
+  d.start(at(9, 0));
+  for (const name of ["more", "skip"]) assert.equal(minutes(d.command(at(9, 10), name), at(9, 10)), 10);
+  d.tick(at(9, 45));
+  const next = d.command(at(9, 50), "skip");
+  assert.equal(next.phase, "working");
+  assert.equal(next.rounds, 1);
+  assert.equal(minutes(next, at(9, 55)), 5);
+});
+
+test("0.2.5 存下来的状态没有 extraMinutes：照样计时", () => {
+  const { extraMinutes, ...old } = C.newDay(at(9, 0), { kind: "work", since: at(9, 0), seen: true });
+  const saved = { ...old, phase: "working", runningSince: at(9, 0), runKind: "work" };
+  assert.equal(C.nextLimit(saved, defaults.rhythm), at(9, 45));
+  assert.equal(C.step(saved, defaults, { type: "tick" }, at(9, 45), "zh-CN").state.phase, "resting");
+});
+
+/** 9:00 开始工作，`last` 是关掉前最后一次检查 */
+function closedAt(last, ...steps) {
+  const d = day();
+  d.focus(at(8, 55), "work");
+  d.start(at(9, 0));
+  for (const [t, kind] of steps) d.focus(t, kind);
+  return { ...d.tick(last), aliveAt: last };
+}
+
+test("关掉两小时再开：停在关掉前的 10 分钟，不多记一段，等回到工作再开始", () => {
+  const s = C.wake(closedAt(at(9, 10)), defaults, at(11, 10));
+  assert.equal(s.phase, "waiting");
+  assert.equal(s.rounds, 0);
+  assert.equal(s.focus.kind, "away");
+  // 接着检查几次，什么都不发
+  let state = s;
+  for (let i = 0; i < 5; i++) {
+    const r = C.step(state, defaults, { type: "tick" }, at(11, 10) + i * 15000, "zh-CN");
+    assert.deepEqual(r.notes, []);
+    state = r.state;
+  }
+  const back = C.step(state, defaults, { type: "focus", at: at(11, 12), kind: "work" }, at(11, 12), "zh-CN");
+  assert.equal(back.state.phase, "working");
+  assert.equal(minutes(back.state, at(11, 12)), 0);
+});
+
+test("关掉 5 分钟再开：这 5 分钟不算，接着原来的计", () => {
+  const s = C.wake(closedAt(at(9, 10)), defaults, at(9, 15));
+  assert.equal(s.phase, "working");
+  assert.equal(minutes(s, at(9, 15)), 10);
+  assert.equal(minutes(s, at(9, 20)), 15);
+  assert.equal(s.focus.kind, "work");
+});
+
+test("睡眠醒来：插件的检查和 Backglance 的离开事件，哪个先到结果都一样", () => {
+  const woke = at(12, 0);
+  const wake = C.wake(closedAt(at(9, 10)), defaults, woke);
+  const ticked = C.step(wake, defaults, { type: "tick" }, woke, "zh-CN");
+  const away = { type: "focus", at: at(9, 10), kind: "away" };
+  for (const before of [wake, ticked.state]) {
+    const r = C.step(before, defaults, away, woke, "zh-CN");
+    assert.equal(r.state.phase, "waiting");
+    assert.equal(r.state.rounds, 0);
+    assert.deepEqual([...ticked.notes, ...r.notes], []);
+  }
+});
+
+test("摸鱼时关了 5 分钟：摸鱼的 5 分钟接着数，分心不多算一次", () => {
+  const s = C.wake(closedAt(at(9, 12), [at(9, 10), "slack"]), defaults, at(9, 17));
+  assert.equal(s.phase, "working");
+  assert.equal(s.distractions, 1);
+  assert.equal(C.nextLimit(s, defaults.rhythm), at(9, 20));
+});
+
+test("休息时关掉，休息完才打开：不补提醒，等回到工作", () => {
+  const s = C.wake(closedAt(at(9, 50)), defaults, at(11, 0));
+  assert.equal(s.phase, "waiting");
+  assert.equal(s.rounds, 1);
+  assert.deepEqual(C.step(s, defaults, { type: "tick" }, at(11, 0), "zh-CN").notes, []);
+});
+
+test("隔得不久、隔了一天、以前没记过检查时刻：都不用管", () => {
+  const s = closedAt(at(9, 10));
+  assert.equal(C.wake(s, defaults, at(9, 13)), null);
+  assert.equal(C.wake(s, defaults, at(9, 10, 22)), null);
+  assert.equal(C.wake({ ...s, aliveAt: undefined }, defaults, at(11, 0)), null);
+  assert.equal(C.wake(null, defaults, at(11, 0)), null);
 });

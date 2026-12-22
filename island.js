@@ -48,7 +48,7 @@
       const end = start + rhythm.restMinutes * C.MINUTE;
       return { type: "timer", start: iso(start), end: iso(end), color: RUNNING };
     }
-    const total = rhythm.workMinutes * C.MINUTE;
+    const total = C.blockMinutes(s, rhythm) * C.MINUTE;
     const done = Math.min(s.blockMs, total);
     if (s.runningSince !== null) {
       const start = s.runningSince - done;
@@ -69,7 +69,7 @@
 
   /** 本段的轨迹，一格一种颜色。本段超过 60 分钟时一格是几分钟 */
   function cells(s, rhythm, now) {
-    const minutes = rhythm.workMinutes;
+    const minutes = C.blockMinutes(s, rhythm);
     const t = C.trail(s, now, minutes, Math.ceil(minutes / MAX_CELLS));
     const colors = t.cells.map((cell) => cell && (cell.color ?? COLORS[cell.kind] ?? COLORS.neutral));
     return {

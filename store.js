@@ -170,12 +170,28 @@
     const lang = FocusI18n.pick(s.language);
     const { value, notes } = await update("state", (prev) => {
       const r = FocusCore.step(prev, s, resolved, now, lang);
-      return { value: r.state, notes: r.notes };
+      // 记下这次检查的时刻，见 FocusCore.wake
+      return { value: { ...r.state, aliveAt: now }, notes: r.notes };
     });
     await send(notes);
     await showIsland(value, s, now);
     await historyJob;
     return value;
+  }
+
+  /** 后台和页面都从这里走一次规则。比 apply 多两件事：先看是不是隔了很久没检查；工作日还没开始时，
+   * 切到工作就自己开始 */
+  async function run(input) {
+    const s = await settings();
+    const now = Date.now();
+    const { value: saved } = await read("state");
+    if (FocusCore.wake(saved, s, now)) {
+      await update("state", (prev) => ({ value: FocusCore.wake(prev, s, now) ?? prev }));
+    }
+    const value = await apply(input);
+    const begins = input.type === "focus" && value.phase === "idle" && value.focus.kind === "work"
+      && FocusCore.isWorkday(s, now);
+    return begins ? apply({ type: "command", name: "begin" }) : value;
   }
 
   /** Reads today's statistics and sends the goal notifications that are due. 岛上的今日目标也跟着
@@ -203,7 +219,7 @@
   }
 
   globalThis.FocusStore = {
-    init, read, settings, saveSettings, history, startHistory, apply, checkGoals, nextLimit,
+    init, read, settings, saveSettings, history, startHistory, apply, run, checkGoals, nextLimit,
     setWindow, setQuit, quit,
   };
 })();

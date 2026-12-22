@@ -3,7 +3,7 @@ importScripts("i18n.js", "core.js", "history.js", "island.js", "store.js");
 const TICK_MS = 15 * 1000;
 const GOALS_EVERY = 4;
 // 岛上的按钮，id 就是命令名
-const COMMANDS = ["start", "pause", "resume"];
+const COMMANDS = ["start", "pause", "resume", "more"];
 
 let queue = Promise.resolve();
 function later(job) {
@@ -23,7 +23,7 @@ async function schedule() {
 /** 走一次规则，再按新的状态定下一个时限 */
 function run(input) {
   later(async () => {
-    await FocusStore.apply(input);
+    await FocusStore.run(input);
     await schedule();
   });
 }

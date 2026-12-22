@@ -4,6 +4,11 @@
 (() => {
   const I18n = globalThis.FocusI18n;
   const MINUTE = 60 * 1000;
+  // 后台每 15 秒检查一次。隔了这么久没检查，就是 Backglance 关过，或者电脑睡着了。和 Backglance
+  // 判定人离开的 3 分钟一样长，短的不管
+  const GAP_MS = 3 * MINUTE;
+  // 休息时点一次「再干几分钟」加多久
+  const MORE_MINUTES = 5;
 
   /** Settings for a new install. A target is a category or a super-category, by id */
   const DEFAULT_SETTINGS = {
@@ -95,6 +100,8 @@
       phaseSince: now,
       // Blocks finished today
       rounds: 0,
+      // 本段加了几分钟，见 onCommand 的 more
+      extraMinutes: 0,
       // 今天计时中开始了几段摸鱼，见 slackOn
       distractions: 0,
       // `seen` stays false until the first focus event: the page then says it does not know yet
@@ -115,6 +122,8 @@
     s.runName ??= null;
     // 0.1.25 及以前存的没有
     s.distractions ??= 0;
+    // 0.2.5 及以前存的没有
+    s.extraMinutes ??= 0;
     return s;
   }
 
@@ -132,6 +141,9 @@
     const running = state.runningSince === null ? 0 : Math.max(0, now - state.runningSince);
     return state.blockMs + running;
   }
+
+  /** 本段一共几分钟：设置里的，加上点「再干几分钟」加的 */
+  const blockMinutes = (state, rhythm) => rhythm.workMinutes + (state.extraMinutes ?? 0);
 
   /** What [from, to) of the block went to most, and when that was on the clock. null if the
    * block has not got there yet */
@@ -192,7 +204,7 @@
     const times = [];
     if (s.phase === "working") {
       if (s.runningSince !== null) {
-        times.push(s.runningSince + rhythm.workMinutes * MINUTE - s.blockMs);
+        times.push(s.runningSince + blockMinutes(s, rhythm) * MINUTE - s.blockMs);
       }
       if (s.slackSince !== null) times.push(s.slackSince + rhythm.slackMinutes * MINUTE);
     }
@@ -257,6 +269,7 @@
   function newBlock(s) {
     s.blockMs = 0;
     s.segments = [];
+    s.extraMinutes = 0;
   }
 
   /** 计时中焦点换成 `kind`：从不摸鱼换到摸鱼，是新的一段摸鱼，分心多一次。从一个摸鱼的应用换到
@@ -306,7 +319,8 @@
         say("slack", { minutes: rhythm.slackMinutes });
         return;
       }
-      const over = elapsed(s, t) - rhythm.workMinutes * MINUTE;
+      const minutes = blockMinutes(s, rhythm);
+      const over = elapsed(s, t) - minutes * MINUTE;
       if (over >= 0) {
         const doneAt = t - over;
         stopAt(s, doneAt);
@@ -314,7 +328,7 @@
         s.phase = "resting";
         s.phaseSince = doneAt;
         s.rounds += 1;
-        say("rest", { work: rhythm.workMinutes, rest: rhythm.restMinutes });
+        say("rest", { work: minutes, rest: rhythm.restMinutes });
       }
     } else if (s.phase === "slacking") {
       if (awayForRest) wait(s, rhythm, s.focus.since + rest);
@@ -346,8 +360,17 @@
     }
   }
 
-  function onCommand(s, rhythm, name, now, workday) {
-    if (name === "start" && s.phase === "idle" && workday) {
+  function onCommand(s, rhythm, name, now, workday, say) {
+    if ((name === "start" || name === "begin") && s.phase === "idle" && workday) {
+      work(s, rhythm, now, true);
+      // begin 是切到工作时自己开始的，见 FocusStore.run：提醒一声。自己点开始的不提醒
+      if (name === "begin") say("workStart", { work: rhythm.workMinutes });
+    } else if (name === "more" && s.phase === "resting") {
+      // 接着干刚才那一段，干完再休息。这一段还没完，先不算做完
+      s.extraMinutes += MORE_MINUTES;
+      s.rounds = Math.max(0, s.rounds - 1);
+      work(s, rhythm, now, false);
+    } else if (name === "skip" && s.phase === "resting") {
       work(s, rhythm, now, true);
     } else if (name === "pause" && (s.phase === "working" || s.phase === "slacking")) {
       stopAt(s, now);
@@ -380,10 +403,36 @@
       checkTime(s, rhythm, input.at, () => {});
       onFocus(s, rhythm, input, say);
     } else if (input.type === "command") {
-      onCommand(s, rhythm, input.name, now, isWorkday(settings, now));
+      onCommand(s, rhythm, input.name, now, isWorkday(settings, now), say);
     }
     checkTime(s, rhythm, now, say);
     return { state: s, notes };
+  }
+
+  /** 隔了很久没检查：Backglance 关过，或者电脑睡着了。`state.aliveAt` 是上次检查的时刻，从那时到
+   * `now` 当作人不在，不算工作。够一次休息那么久，就等回到工作再开始下一段；不够就接着原来的计。
+   * 返回新的状态，不用管时返回 null */
+  function wake(state, settings, now) {
+    if (!state?.aliveAt || state.date !== localDate(now) || now - state.aliveAt <= GAP_MS) return null;
+    const s = today(state, now);
+    const { rhythm } = settings;
+    const { focus, slackSince, aliveAt } = s;
+    const silent = () => {};
+    checkTime(s, rhythm, aliveAt, silent);
+    if (focus.kind !== "away") onFocus(s, rhythm, { at: aliveAt, kind: "away" }, silent);
+    checkTime(s, rhythm, now, silent);
+    if (now - aliveAt < rhythm.restMinutes * MINUTE && focus.kind !== "away") {
+      s.focus = focus;
+      if (s.phase === "working") {
+        if (runs(focus.kind, rhythm)) startAt(s, now);
+        // 还是原来那段摸鱼，分心不多算一次
+        if (slackSince !== null) s.slackSince = slackSince + (now - aliveAt);
+      } else if (s.phase === "waiting" && focus.kind === "work") {
+        work(s, rhythm, now, true);
+      }
+    }
+    s.aliveAt = now;
+    return s;
   }
 
   /** The seconds of `target` in the statistics of a day */
@@ -474,6 +523,8 @@
 
   globalThis.FocusCore = {
     MINUTE,
+    GAP_MS,
+    MORE_MINUTES,
     DEFAULT_SETTINGS,
     withDefaults,
     localDate,
@@ -483,9 +534,11 @@
     newDay,
     today,
     elapsed,
+    blockMinutes,
     trail,
     nextLimit,
     step,
+    wake,
     checkGoals,
     goalLevel,
     goalRate,
